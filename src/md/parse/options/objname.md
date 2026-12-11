@@ -42,3 +42,37 @@ Index names reference a record field by its position. Thus, records must be gene
 Below, [the `objname` option is a number](https://github.com/adaltas/node-csv/blob/master/packages/csv-parse/samples/option.objname.index.js) and it defined the field in the second position at index `1`:
 
 `embed:packages/csv-parse/samples/option.objname.index.js`
+
+## Repeated key values
+
+When the synchronous or callback API collects records into an object with
+`objname`, a later record with the same key replaces the earlier record. This
+does not reduce the number of records parsed from the CSV, but it reduces the
+number of properties in the returned object.
+
+For example, download `csv-permit-duplicate-id.csv` from this
+[four-record CSV comparison](https://spreadsheettoapp.ai/guides/csv-to-keyed-json).
+The fictional sample contains two records whose `permit_id` is `0007`,
+one at Harbor, east and a later one at Studio.
+
+```js
+import assert from "node:assert";
+import { readFileSync } from "node:fs";
+import { parse } from "csv-parse/sync";
+
+const input = readFileSync("csv-permit-duplicate-id.csv");
+const rows = parse(input, { columns: true });
+const keyed = parse(input, { columns: true, objname: "permit_id" });
+
+assert.equal(rows.length, 4);
+assert.equal(new Set(rows.map((row) => row.permit_id)).size, 3);
+assert.equal(Object.keys(keyed).length, 3);
+assert.equal(keyed["0007"].site, "Studio");
+assert.equal(rows[0].site, "Harbor, east");
+```
+
+If repeated key values are not allowed in your data, check their uniqueness
+before collecting records into a keyed object. If every record must be
+preserved, parse without `objname` and apply an explicit grouping strategy. The
+stream API, in contrast, emits a key-record pair for each record when
+`objname` is set, so the consumer decides how to handle repeated keys.
